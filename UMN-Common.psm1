@@ -530,10 +530,7 @@ function Out-RecursiveHash {
 		{
 			if ($metadata){$bodySplunk = $metadata.Clone()}
 			else {$bodySplunk = @{'host' = $EventHost;'source' = $source;'sourcetype' = $sourcetype}}
-			#Splunk takes time in Unix Epoch format, so first get the current date,
-			#convert it to UTC (what Epoch is based on) then format it to seconds since January 1 1970.
-			#Without converting it to UTC the date would be offset by a number of hours equal to your timezone's offset from UTC
-			$bodySplunk['time'] = (Get-Date).toUniversalTime() | Get-Date -UFormat %s
+			$bodySplunk['time'] = Get-CurrentEpochTime
 			$internalEventData = $eventData | ConvertTo-Json | ConvertFrom-Json
 			Add-Member -InputObject $internalEventData -Name "SplunkHECRetry" -Value $retryCount -MemberType NoteProperty
 			$bodySplunk['event'] = $internalEventData
@@ -578,7 +575,11 @@ function Get-CurrentEpochTime
 	Begin{}
 	Process
 	{
-		(Get-Date).toUniversalTime() | Get-Date -UFormat %s
+		# PowerShell 7 formats %s as whole seconds. Keep the documented five decimal places.
+		$utcTime = (Get-Date).ToUniversalTime()
+		$epochTicks = ([DateTime]'1970-01-01').Ticks
+		$seconds = [decimal]($utcTime.Ticks - $epochTicks) / [TimeSpan]::TicksPerSecond
+		$seconds.ToString('F5', [Globalization.CultureInfo]::InvariantCulture)
 	}
 	End{}
 }
